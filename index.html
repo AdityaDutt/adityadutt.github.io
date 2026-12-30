@@ -52,8 +52,8 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 h1, h2, h3 { font-weight: 600; text-wrap: balance; letter-spacing: -0.01em; }
 
 .hero { position: relative; width: 100%; }
-.hero canvas { display: block; width: 100%; height: 240px; cursor: crosshair; touch-action: pan-y; }
-@media (max-width: 600px) { .hero canvas { height: 170px; } }
+.hero canvas { display: block; width: 100%; height: 120px; cursor: crosshair; touch-action: pan-y; }
+@media (max-width: 600px) { .hero canvas { height: 85px; } }
 .wavebadge { position: absolute; right: -12%; top: 2%; display: inline-flex; align-items: center; gap: 7px; padding: 9px 15px 9px 11px; border-radius: 999px;
   border: 0; color: var(--head); cursor: pointer; white-space: nowrap;
   font: 600 0.74rem/1 var(--font); letter-spacing: 0.12em; text-transform: uppercase;   /* same style as the menu */
@@ -489,8 +489,8 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
     if (reduce) render();
   }
   function mark(p) {
-    const { x, y } = p, sz = p.sz * p.k * (1 - 0.45 * avMix);
-    if (avMix > 0.5) { ctx.beginPath(); ctx.arc(x, y, Math.max(2.2 * Math.min(1, p.k), sz), 0, 6.283); ctx.fill(); return; }   // clean dots for the avatar
+    const { x, y } = p, fine = Math.min(1, H / 200), sz = p.sz * p.k * (Math.min(1, H / 120) * (1 - avMix) + 0.55 * fine * avMix);   // smaller dots in a shorter header
+    if (avMix > 0.5) { ctx.beginPath(); ctx.arc(x, y, Math.max(2.2 * fine * Math.min(1, p.k), sz), 0, 6.283); ctx.fill(); return; }   // clean dots for the avatar
     ctx.beginPath();
     if (p.s === 0) ctx.arc(x, y, sz, 0, 6.283);
     else if (p.s === 1) ctx.rect(x - sz * 0.9, y - sz * 0.9, sz * 1.8, sz * 1.8);
@@ -524,7 +524,7 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
     now = ms;
     const seg = Math.floor(ms / DUR), mode = ms < handUntil && AV.ready ? "avatar" : ORDER[seg % ORDER.length];
     if (FIG[mode]) figNow = mode;
-    Lcur += ((FIG[mode] ? LINK.avatar : (LINK[mode] || 40) * dens) - Lcur) * 0.06;
+    Lcur += ((FIG[mode] ? LINK.avatar : (LINK[mode] || 40) * dens * Math.min(1, H / 120)) - Lcur) * 0.06;
     avMix += ((FIG[mode] ? 1 : 0) - avMix) * 0.08;
     const kp = PULL[mode] || 0.01, damp = FIG[mode] ? 0.68 : 0.8;   // glide into place without bouncing
     for (const p of pts) {
