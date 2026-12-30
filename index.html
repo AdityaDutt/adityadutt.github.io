@@ -309,8 +309,6 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
   const gauss = () => Math.max(-2.2, Math.min(2.2, Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283 * Math.random())));
   let W = 0, H = 0, pts = [];
   const mouse = { x: -1e4, y: -1e4, on: false };
-  let ev = null;                                   // per-manifold ripple from the center
-  const EV_LEN = 3200;
 
   function build() {
     const n = Math.round(Math.min(560, Math.max(280, W / 2.6)));
@@ -461,7 +459,7 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
     if (mode === "avatar") {  // head-and-shoulders portrait; the raised hand waves about a point just below the frame
       const ah = H * 0.94, aw = Math.min(ah / AV.ar, W * 0.9), cx = W / 2;
       let x = (p.av[0] - 0.5) * aw, y = p.av[1] * ah;
-      if (p.arm) { const px = (AV.pivot[0] - 0.5) * aw, py = AV.pivot[1] * ah, a = 0.03 + 0.2 * Math.sin(ms / 230), dx = x - px, dy = y - py;
+      if (p.arm) { const px = (AV.pivot[0] - 0.5) * aw, py = AV.pivot[1] * ah, w = Math.max(0, ms - handUntil + 4000), a = 0.03 + 0.2 * Math.min(1, w / 400) * Math.sin(w / 230), dx = x - px, dy = y - py;
         x = px + dx * Math.cos(a) - dy * Math.sin(a); y = py + dx * Math.sin(a) + dy * Math.cos(a); }
       return [cx + x, H * 0.03 + y];
     }
@@ -469,7 +467,7 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
     return [(0.04 + 0.92 * p.ord) * W, H * (0.5 + 0.22 * Math.sin(p.ord * 8.5 + ms / 1500)) + (p.gv - 0.5) * H * 0.12];
   }
 
-  const ORDER = ["beads", "sheet", "ring", "saddle", "color", "curtain", "drape", "mug"], DUR = 5200;
+  const ORDER = ["sheet"], DUR = 5200;   // add "mug", "ring", "saddle", ... to cycle through more shapes
   const FIG = { avatar: 1, mug: 1 };                // figure modes: clean dots, no links, no ripple or breathing
   let handUntil = 0, now = 0, Lcur = 40, avMix = 0, dens = 1, figNow = "avatar";
   const blend = (p) => { const fc = figNow === "mug" ? p.mgc : p.avc; if (avMix < 0.01 || !fc) return p.cl;
@@ -487,7 +485,8 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
     const d = Math.min(window.devicePixelRatio || 1, 2), first = !W;
     W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
     build();
-    if (reduce) { pts.forEach(p => { [p.x, p.y] = tgt(p, "sheet", 0); }); render(); }
+    pts.forEach(p => { [p.x, p.y] = tgt(p, "sheet", reduce ? 0 : now); });
+    if (reduce) render();
   }
   function mark(p) {
     const { x, y } = p, sz = p.sz * p.k * (1 - 0.45 * avMix);
@@ -527,20 +526,12 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
     if (FIG[mode]) figNow = mode;
     Lcur += ((FIG[mode] ? LINK.avatar : (LINK[mode] || 40) * dens) - Lcur) * 0.06;
     avMix += ((FIG[mode] ? 1 : 0) - avMix) * 0.08;
-    const kp = PULL[mode] || 0.01;
-    if (!FIG[mode] && !(ev && ev.seg === seg) && ms - seg * DUR > 2000)   // mid-manifold: ripple from the center
-      ev = { seg, type: "ripple", x: W / 2, y: H / 2, t0: ms };   // a drop lands in the middle
-    const age = ev ? ms - ev.t0 : Infinity, evOn = !FIG[mode] && age < EV_LEN;
+    const kp = PULL[mode] || 0.01, damp = FIG[mode] ? 0.68 : 0.8;   // glide into place without bouncing
     for (const p of pts) {
       let [tx, ty, ks = 1] = tgt(p, mode, ms);
       if (!FIG[mode]) {                            // breathing: the whole manifold slowly expands and contracts
         const b = 1 + 0.03 * Math.sin(ms / 1700);
         tx = W / 2 + (tx - W / 2) * b; ty = H / 2 + (ty - H / 2) * b;
-      }
-      if (evOn) {                                  // rings travel outward from the drop and fade
-        const dx = tx - ev.x, dy = ty - ev.y, d = Math.hypot(dx, dy) + 0.01, r = age * 0.3;
-        const q = (d - r) / 120, env = Math.exp(-q * q) * (1 - age / EV_LEN), off = 15 * env * Math.sin((d - r) / 22);
-        tx += dx / d * off; ty += dy / d * off;
       }
       p.k += (ks - p.k) * 0.1;
       if (p.snap) { p.x = tx; p.y = ty; p.vx = p.vy = 0; p.snap = false; }   // steam restarts at the rim without streaking
@@ -549,7 +540,7 @@ footer { margin-top: 56px; font-size: 0.8rem; color: var(--muted); }
         const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
         if (d2 < 120 * 120 && d2 > 1) { const f = 900 / d2; p.vx += dx * f * 0.02; p.vy += dy * f * 0.02; }   // hover gently pushes
       }
-      p.vx *= 0.88; p.vy *= 0.88; p.x += p.vx; p.y += p.vy;
+      p.vx *= damp; p.vy *= damp; p.x += p.vx; p.y += p.vy;
     }
     render();
     if (visible) requestAnimationFrame(step); else paused = true;
